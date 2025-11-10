@@ -161,7 +161,8 @@ object DualAppDetector {
         val board: String,
         val fingerprint: String,
         val androidVersion: String,
-        val sdkInt: Int
+        val sdkInt: Int,
+        val supportedAbis: List<String> // 设备支持的所有 ABI 架构（按优先级排序，第一个为主架构）
     )
 
     /**
@@ -181,6 +182,12 @@ object DualAppDetector {
         val isEmulator = checkIsEmulator()
         val deviceType = if (isEmulator) "模拟器" else "真机"
 
+        // 获取设备架构信息
+        val supportedAbis = Build.SUPPORTED_ABIS.toList()
+        val primaryAbi = if (supportedAbis.isNotEmpty()) supportedAbis[0] else "未知"
+
+        Log.d(TAG, "设备架构信息 - 主架构: $primaryAbi, 所有架构: $supportedAbis")
+
         return DeviceInfo(
             isEmulator = isEmulator,
             deviceType = deviceType,
@@ -193,7 +200,8 @@ object DualAppDetector {
             board = Build.BOARD,
             fingerprint = Build.FINGERPRINT,
             androidVersion = Build.VERSION.RELEASE,
-            sdkInt = Build.VERSION.SDK_INT
+            sdkInt = Build.VERSION.SDK_INT,
+            supportedAbis = supportedAbis
         )
     }
 

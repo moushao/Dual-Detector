@@ -329,11 +329,15 @@ fun ExpandableDeviceInfoCard(deviceInfo: DualAppDetector.DeviceInfo) {
                         DeviceInfoRow("主板", deviceInfo.board, isEmulator = false)
                         DeviceInfoRow("Android版本", deviceInfo.androidVersion, isEmulator = false)
                         DeviceInfoRow("SDK版本", deviceInfo.sdkInt.toString(), isEmulator = false)
+                        // 架构信息
+                        ArchitectureInfoRow(deviceInfo.supportedAbis, isEmulator = false)
                     } else {
                         // 模拟器显示基本信息
                         DeviceInfoRow("型号", deviceInfo.model, isEmulator = true)
                         DeviceInfoRow("硬件", deviceInfo.hardware, isEmulator = true)
                         DeviceInfoRow("Android版本", deviceInfo.androidVersion, isEmulator = true)
+                        // 架构信息
+                        ArchitectureInfoRow(deviceInfo.supportedAbis, isEmulator = true)
                     }
                 }
             }
@@ -367,6 +371,49 @@ fun DeviceInfoRow(label: String, value: String, isEmulator: Boolean = false) {
             fontWeight = FontWeight.Medium,
             color = textColor
         )
+    }
+}
+
+@Composable
+fun ArchitectureInfoRow(supportedAbis: List<String>, isEmulator: Boolean = false) {
+    val textColor = if (isEmulator) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    }
+    
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "所有架构:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = textColor.copy(alpha = 0.7f)
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            supportedAbis.forEachIndexed { index, abi ->
+                Text(
+                    text = abi,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (index == 0) Color.Red else textColor
+                )
+                if (index < supportedAbis.size - 1) {
+                    Text(
+                        text = ",",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = textColor
+                    )
+                }
+            }
+        }
     }
 }
 
