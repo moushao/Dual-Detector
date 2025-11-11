@@ -15,136 +15,205 @@ import java.nio.file.Paths
  */
 object DualAppDetector {
     private const val TAG = "DualAppDetector"
-    private var isNativeLibLoaded = false
+    private const val PER_USER_RANGE = 100_000
+    private const val USER_SYSTEM = 0
+    private const val NATIVE_LIB_NAME = "dual_detector"
+    private const val TEMP_FILE_NAME = "temp"
+    private const val PARENT_DIR_SUFFIX = "/.."
+    
+    private var isDualDetectorLibLoaded = false
+    private var loadError: String? = null
 
     init {
+        loadNativeLibrary()
+    }
+    
+    /**
+     * 加载 Native 库
+     */
+    private fun loadNativeLibrary() {
         try {
-            System.loadLibrary("native-lib")
-            isNativeLibLoaded = true
+            System.loadLibrary(NATIVE_LIB_NAME)
+            isDualDetectorLibLoaded = true
+            loadError = null
             Log.d(TAG, "Native library loaded successfully")
         } catch (e: UnsatisfiedLinkError) {
-            isNativeLibLoaded = false
-            Log.e(TAG, "Failed to load native library: ${e.message}", e)
+            handleLoadError(e.message ?: "Unknown error")
+            Log.e(TAG, "Failed to load native library", e)
         } catch (e: Exception) {
-            isNativeLibLoaded = false
-            Log.e(TAG, "Unexpected error loading native library: ${e.message}", e)
+            handleLoadError(e.message ?: "Unknown error")
+            Log.e(TAG, "Unexpected error loading native library", e)
         }
     }
+    
+    private fun handleLoadError(message: String) {
+        isDualDetectorLibLoaded = false
+        loadError = message
+    }
+    
+    /**
+     * 获取 native 库加载失败的原因
+     * @return 失败原因，如果加载成功则返回 null
+     */
+    fun getNativeLibLoadError(): String? = loadError
+    
+    /**
+     * Native 方法声明：使用 dual_detector 库
+     * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_isDualAppNative
+     */
+    private external fun isDualAppNativeNew(path: String): Boolean
 
     /**
      * 检测系统级多开
      *
-     * 按照反编译后的原始逻辑实现：
-     * - uid / 100000
-     * - 如果结果 != 0，返回 true（检测到多开）
-     * - 如果结果 == 0，返回 false（正常）
-     *
-     * 注意：此逻辑与常规理解可能相反，但按照原始代码实现
+     * 原理：Android 系统通过 userId 区分不同用户空间
+     * - userId = 0：主用户（正常环境）
+     * - userId != 0：非主用户（多开环境）
      *
      * @return true 如果检测到多开环境，false 否则
      */
     fun isSysDualApp(): Boolean {
-        getUserId()
-        val reUserid = getUserIdByReflect()
-        Log.e("reUserid", reUserid.toString())
-        val pid = Process.myPid()
-        Log.e("PID", pid.toString())
-        val result = (Process.myPid() / 0x186a0) as Int
-        return reUserid != 0
+        val userId = getUserIdByReflect()
+        Log.d(TAG, "System dual app detection - userId: $userId")
+        return userId != USER_SYSTEM
     }
 
+    /**
+     * 通过反射获取 userId
+     * 
+     * @return userId，如果反射失败则通过计算获取
+     */
     fun getUserIdByReflect(): Int {
         return try {
-            val cls = Class.forName("android.os.UserHandle")
-            val method = cls.getDeclaredMethod("getUserId", Int::class.javaPrimitiveType)
-            method.invoke(null, Process.myUid()) as Int
+            val userHandleClass = Class.forName("android.os.UserHandle")
+            val getUserIdMethod = userHandleClass.getDeclaredMethod(
+                "getUserId",
+                Int::class.javaPrimitiveType
+            )
+            getUserIdMethod.invoke(null, Process.myUid()) as Int
         } catch (e: Exception) {
-            Process.myUid() / 100000
+            Log.w(TAG, "Failed to get userId by reflection, using calculation", e)
+            calculateUserId()
         }
     }
 
+    /**
+     * 通过计算获取 userId
+     * 
+     * @return userId 计算结果
+     */
     fun getUserId(): Map<String, Int> {
-        val uid = Process.myUid()
-        val results = mutableMapOf<String, Int>()
-        val userId = uid / 100000
-        results["计算(uid/100000)"] = userId
-        return results
+        val userId = calculateUserId()
+        return mapOf("计算(uid/$PER_USER_RANGE)" to userId)
+    }
+    
+    private fun calculateUserId(): Int {
+        return Process.myUid() / PER_USER_RANGE
     }
 
     /**
      * 检测用户级多开 - Java实现
-     * 通过检查路径中是否存在".."来判断
-     *
+     * 
      * 原理：多开环境可能会放宽 dataDir 父目录的权限，使其可读
+     * 正常环境中，应用无法读取父目录 `/data/data/`
+     * 
+     * @param dataDir 应用数据目录路径
+     * @return true 如果检测到多开环境，false 否则
      */
-    fun isDualApp(path: String): Boolean {
-        val file = File("$path${File.separator}..")
-        return file.canRead()
+    fun isDualApp(dataDir: String): Boolean {
+        val parentDir = File(dataDir, PARENT_DIR_SUFFIX.trimStart('/'))
+        return parentDir.canRead()
     }
 
     /**
      * 检测用户级多开 - EX实现（Android 8.0+）
-     * 通过文件描述符和符号链接来检测
+     * 
+     * 原理：通过文件描述符和符号链接检测路径重定向
+     * 1. 创建临时文件并获取文件描述符
+     * 2. 通过 /proc/self/fd/ 读取真实路径
+     * 3. 检查路径是否被重定向
+     * 4. 检查父目录是否可读
+     * 
+     * @param dataDir 应用数据目录路径
+     * @return true 如果检测到多开环境，false 否则
      */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
-    fun isDualAppEx(path: String): Boolean {
+    fun isDualAppEx(dataDir: String): Boolean {
         return try {
-            val fileName = "wtf_jack"
-            val filePath = "$path${File.separator}$fileName"
-
-            val fos = FileOutputStream(filePath)
-            val fd = fos.fd
-
-            val field: Field = fd.javaClass.getDeclaredField("descriptor")
-            field.isAccessible = true
-            val descriptor = field.get(fd) as Int
-
-            val symlinkPath = String.format("/proc/self/fd/%d", descriptor)
-            val symlink = Paths.get(symlinkPath)
-            val realPath = Files.readSymbolicLink(symlink)
-            val absolutePath = realPath.toFile().absolutePath
-
-            val lastIndex = absolutePath.lastIndexOf(File.separator)
-            val lastPart = absolutePath.substring(lastIndex)
-            val expected = "${File.separator}$fileName"
-
-            if (lastPart != expected) {
+            val tempFile = createTempFile(dataDir)
+            val realPath = getRealPathFromFileDescriptor(tempFile.fd)
+            
+            if (isPathRedirected(realPath, TEMP_FILE_NAME)) {
+                Log.d(TAG, "Path redirected detected: $realPath")
                 return true
             }
-
-            val replacedPath = absolutePath.replace(fileName, "..")
-            Log.d(TAG, "isDualAppEx: $replacedPath")
-            val file = File(replacedPath)
-            file.canRead()
+            
+            checkParentDirectoryReadable(realPath, TEMP_FILE_NAME)
         } catch (e: Exception) {
-            e.printStackTrace()
-            true
+            Log.e(TAG, "Error in EX detection", e)
+            true // 异常情况下返回 true，保守策略
         }
+    }
+    
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun createTempFile(dataDir: String): FileOutputStream {
+        val filePath = File(dataDir, TEMP_FILE_NAME).absolutePath
+        return FileOutputStream(filePath)
+    }
+    
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun getRealPathFromFileDescriptor(fd: java.io.FileDescriptor): String {
+        val descriptorField: Field = fd.javaClass.getDeclaredField("descriptor")
+        descriptorField.isAccessible = true
+        val descriptor = descriptorField.get(fd) as Int
+        
+        val symlinkPath = "/proc/self/fd/$descriptor"
+        val realPath = Files.readSymbolicLink(Paths.get(symlinkPath))
+        return realPath.toFile().absolutePath
+    }
+    
+    private fun isPathRedirected(absolutePath: String, expectedFileName: String): Boolean {
+        val lastSeparatorIndex = absolutePath.lastIndexOf(File.separator)
+        val lastPart = absolutePath.substring(lastSeparatorIndex)
+        val expected = "${File.separator}$expectedFileName"
+        return lastPart != expected
+    }
+    
+    private fun checkParentDirectoryReadable(absolutePath: String, fileName: String): Boolean {
+        val parentPath = absolutePath.replace(fileName, "..")
+        Log.d(TAG, "Checking parent directory: $parentPath")
+        return File(parentPath).canRead()
     }
 
     /**
      * Native方法：检测用户级多开
      *
-     * 通过包装类调用原始 SO 文件中的 JNI 函数
-     * JNI 函数名：Java_cn_hprotect_checksandbox_MainActivity_isDualAppNative
+     * 使用 dual_detector 库，在 native 层使用 access() 系统调用检测
+     * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_isDualAppNativeNew
+     * 
+     * @param dataDir 应用数据目录路径
+     * @return true 如果检测到多开环境，false 否则
      */
-    fun isDualAppNative(path: String): Boolean {
-        if (!isNativeLibLoaded) {
+    fun isDualAppNative(dataDir: String): Boolean {
+        if (!isDualDetectorLibLoaded) {
+            Log.w(TAG, "Native library not loaded, cannot perform native detection")
             return false
         }
         return try {
-            // 通过包装类调用原始 SO 文件中的 native 方法
-            cn.hprotect.checksandbox.MainActivity.isDualAppNative(path)
+            isDualAppNativeNew(dataDir)
         } catch (e: UnsatisfiedLinkError) {
-            Log.e(TAG, "Native method not found: ${e.message}", e)
+            Log.e(TAG, "Native method not found", e)
             false
         } catch (e: Exception) {
-            Log.e(TAG, "Error calling native method: ${e.message}", e)
+            Log.e(TAG, "Error calling native method", e)
             false
         }
     }
 
-    fun isNativeLibAvailable(): Boolean = isNativeLibLoaded
+    /**
+     * 检查 Native 库是否可用
+     */
+    fun isNativeLibAvailable(): Boolean = isDualDetectorLibLoaded
 
     /**
      * 设备信息数据类
@@ -167,30 +236,20 @@ object DualAppDetector {
 
     /**
      * 检测当前运行环境是真机还是模拟器
-     * 如果是真机，返回详细的设备信息
-     *
-     * 检测方法：
-     * 1. 检查 Build.FINGERPRINT 是否包含模拟器特征
-     * 2. 检查 Build.HARDWARE 是否为模拟器硬件
-     * 3. 检查 Build.MODEL 是否为模拟器型号
-     * 4. 检查系统属性 ro.kernel.qemu
-     * 5. 检查系统属性 ro.hardware
-     *
+     * 
+     * 通过多种方式检测设备特征，包括 Build 信息和系统属性
+     * 
      * @return DeviceInfo 包含设备类型和详细信息
      */
     fun detectDeviceEnvironment(): DeviceInfo {
         val isEmulator = checkIsEmulator()
-        val deviceType = if (isEmulator) "模拟器" else "真机"
-
-        // 获取设备架构信息
         val supportedAbis = Build.SUPPORTED_ABIS.toList()
-        val primaryAbi = if (supportedAbis.isNotEmpty()) supportedAbis[0] else "未知"
-
-        Log.d(TAG, "设备架构信息 - 主架构: $primaryAbi, 所有架构: $supportedAbis")
+        
+        Log.d(TAG, "Device environment - isEmulator: $isEmulator, ABIs: $supportedAbis")
 
         return DeviceInfo(
             isEmulator = isEmulator,
-            deviceType = deviceType,
+            deviceType = if (isEmulator) "模拟器" else "真机",
             manufacturer = Build.MANUFACTURER,
             brand = Build.BRAND,
             model = Build.MODEL,
@@ -211,115 +270,7 @@ object DualAppDetector {
      * @return true 如果是模拟器，false 如果是真机
      */
     private fun checkIsEmulator(): Boolean {
-        // 方法1：检查 FINGERPRINT
-        val fingerprint = Build.FINGERPRINT.lowercase()
-        if (fingerprint.contains("generic") ||
-            fingerprint.contains("unknown") ||
-            fingerprint.contains("emulator") ||
-            fingerprint.contains("sdk") ||
-            fingerprint.contains("genymotion") ||
-            fingerprint.contains("x86") ||
-            fingerprint.contains("goldfish") ||
-            fingerprint.contains("ranchu") ||
-            fingerprint.contains("vbox")
-        ) {
-            Log.d(TAG, "检测到模拟器特征（FINGERPRINT）: $fingerprint")
-            return true
-        }
-
-        // 方法2：检查 HARDWARE
-        val hardware = Build.HARDWARE.lowercase()
-        if (hardware.contains("goldfish") ||
-            hardware.contains("ranchu") ||
-            hardware.contains("vbox86")
-        ) {
-            Log.d(TAG, "检测到模拟器特征（HARDWARE）: $hardware")
-            return true
-        }
-
-        // 方法3：检查 MODEL
-        val model = Build.MODEL.lowercase()
-        if (model.contains("sdk") ||
-            model.contains("emulator") ||
-            model.contains("google_sdk") ||
-            model.contains("droid4x") ||
-            model.contains("genymotion") ||
-            model.contains("vbox86") ||
-            model.contains("virtualbox")
-        ) {
-            Log.d(TAG, "检测到模拟器特征（MODEL）: $model")
-            return true
-        }
-
-        // 方法4：检查 PRODUCT
-        val product = Build.PRODUCT.lowercase()
-        if (product.contains("sdk") ||
-            product.contains("emulator") ||
-            product.contains("google_sdk") ||
-            product.contains("vbox86p") ||
-            product.contains("genymotion") ||
-            product.contains("sdk_google") ||
-            product.contains("sdk_x86")
-        ) {
-            Log.d(TAG, "检测到模拟器特征（PRODUCT）: $product")
-            return true
-        }
-
-        // 方法5：检查系统属性 ro.kernel.qemu
-        try {
-            val qemuProperty = getSystemProperty("ro.kernel.qemu")
-            if (qemuProperty == "1") {
-                Log.d(TAG, "检测到模拟器特征（ro.kernel.qemu）: $qemuProperty")
-                return true
-            }
-        } catch (e: Exception) {
-            Log.d(TAG, "无法读取 ro.kernel.qemu: ${e.message}")
-        }
-
-        // 方法6：检查系统属性 ro.hardware
-        try {
-            val hardwareProperty = getSystemProperty("ro.hardware")
-            if (hardwareProperty.contains("goldfish") ||
-                hardwareProperty.contains("ranchu") ||
-                hardwareProperty.contains("vbox")
-            ) {
-                Log.d(TAG, "检测到模拟器特征（ro.hardware）: $hardwareProperty")
-                return true
-            }
-        } catch (e: Exception) {
-            Log.d(TAG, "无法读取 ro.hardware: ${e.message}")
-        }
-
-        // 方法7：检查 BRAND 和 MANUFACTURER
-        val brand = Build.BRAND.lowercase()
-        val manufacturer = Build.MANUFACTURER.lowercase()
-        if ((brand == "generic" && manufacturer == "unknown") ||
-            (brand.contains("generic") && manufacturer.contains("unknown"))
-        ) {
-            Log.d(TAG, "检测到模拟器特征（BRAND/MANUFACTURER）: $brand/$manufacturer")
-            return true
-        }
-
-        // 如果所有检查都通过，认为是真机
-        Log.d(TAG, "检测为真机")
-        return false
-    }
-
-    /**
-     * 获取系统属性值
-     */
-    private fun getSystemProperty(key: String): String {
-        return try {
-            val process = Runtime.getRuntime().exec("getprop $key")
-            val reader = process.inputStream.bufferedReader()
-            val value = reader.readLine()
-            reader.close()
-            process.destroy()
-            value ?: ""
-        } catch (e: Exception) {
-            Log.e(TAG, "获取系统属性失败: $key", e)
-            ""
-        }
+        return EmulatorDetector.detect()
     }
 }
 

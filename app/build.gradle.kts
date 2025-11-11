@@ -19,9 +19,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // 指定支持的 ABI 架构（只包含我们提供的库文件架构）
+        // 指定支持的 ABI 架构
         ndk {
-            abiFilters += listOf("armeabi-v7a")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
         }
     }
 
@@ -49,6 +49,13 @@ android {
         jniLibs {
             // 确保只打包指定的 ABI 架构
             useLegacyPackaging = false
+        }
+    }
+
+    // CMake 自动编译
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
 }

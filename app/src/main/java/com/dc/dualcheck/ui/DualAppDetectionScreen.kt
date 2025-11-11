@@ -235,7 +235,7 @@ fun DualAppDetectionScreen(
                     onClick = { viewModel.performDetection() },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp)
+                        .padding(top = 16.dp, bottom = 80.dp)
                 ) {
                     Text("重新检测")
                 }
@@ -506,12 +506,22 @@ fun DetectionResultRow(result: DetectionResult, textColor: Color) {
                 color = textColor
             )
             if (!result.isSupported) {
-                Text(
-                    text = "不支持",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = textColor.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = 2.dp)
-                )
+                if (result.errorMessage != null) {
+                    // 显示失败原因（红色）
+                    Text(
+                        text = result.errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                } else {
+                    Text(
+                        text = "不支持",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textColor.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
         }
 

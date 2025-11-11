@@ -1,8 +1,6 @@
 package com.dc.dualcheck
 
 import android.os.Bundle
-import android.os.UserManager
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,7 +20,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             DualCheckdemoTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize().padding(top = 24.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 24.dp),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     DualAppDetectionScreen()

@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * 多开检测 ViewModel
+ * 负责执行所有检测方法并管理 UI 状态
+ */
 class DualAppDetectionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(DualAppDetectionUiState())
@@ -28,89 +32,16 @@ class DualAppDetectionViewModel(application: Application) : AndroidViewModel(app
             _uiState.value = _uiState.value.copy(isLoading = true)
 
             try {
-                val application = getApplication<Application>()
-                val dataDir = application.applicationInfo.dataDir
-                val packageName = application.packageName
-                val results = mutableListOf<DetectionResult>()
-
-                // 1. 系统级多开检测
-                results.add(
-                    DetectionResult(
-                        label = "系统级多开",
-                        isDual = DualAppDetector.isSysDualApp()
-                    )
-                )
-
-                // 2. 用户级多开 Native 检测
-                val nativeResult = try {
-                    if (DualAppDetector.isNativeLibAvailable()) {
-                        val result = DualAppDetector.isDualAppNative(dataDir)
-                        DetectionResult(
-                            label = "用户级多开 Native",
-                            isDual = result,
-                            isSupported = true
-                        )
-                    } else {
-                        DetectionResult(
-                            label = "用户级多开 Native",
-                            isDual = false,
-                            isSupported = false
-                        )
-                    }
-                } catch (e: UnsatisfiedLinkError) {
-                    // JNI 函数名不匹配（包名不同）
-                    DetectionResult(
-                        label = "用户级多开 Native",
-                        isDual = false,
-                        isSupported = false
-                    )
-                }
-                results.add(nativeResult)
-
-                // 3. 用户级多开 Java 检测
-                results.add(
-                    DetectionResult(
-                        label = "用户级多开 Java",
-                        isDual = DualAppDetector.isDualApp(dataDir)
-                    )
-                )
-
-                // 4. 用户级多开 EX 检测（Android 8.0+）
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    results.add(
-                        DetectionResult(
-                            label = "用户级多开 EX",
-                            isDual = DualAppDetector.isDualAppEx(dataDir)
-                        )
-                    )
-                } else {
-                    results.add(
-                        DetectionResult(
-                            label = "用户级多开 EX",
-                            isDual = false,
-                            isSupported = false
-                        )
-                    )
-                }
-
-                // 5. 设备环境检测（真机/模拟器）
+                val appInfo = getApplicationInfo()
+                val results = performAllDetections(appInfo.dataDir)
                 val deviceInfo = DualAppDetector.detectDeviceEnvironment()
-
-                // 6. 获取 UID 和 UserId 信息
-                val uid = Process.myUid()
-                val userIdByReflect = DualAppDetector.getUserIdByReflect()
-                val userIdWithoutReflection = DualAppDetector.getUserId()
-                val uidInfo = UidInfo(
-                    uid = uid,
-                    userIdByReflect = userIdByReflect,
-                    userIdWithoutReflection = userIdWithoutReflection
-                )
+                val uidInfo = collectUidInfo()
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     results = results,
-                    dataDir = dataDir,
-                    packageName = packageName,
+                    dataDir = appInfo.dataDir,
+                    packageName = appInfo.packageName,
                     deviceInfo = deviceInfo,
                     uidInfo = uidInfo
                 )
@@ -119,5 +50,98 @@ class DualAppDetectionViewModel(application: Application) : AndroidViewModel(app
             }
         }
     }
+    
+    private fun getApplicationInfo(): AppInfo {
+        val application = getApplication<Application>()
+        return AppInfo(
+            dataDir = application.applicationInfo.dataDir,
+            packageName = application.packageName
+        )
+    }
+    
+    private fun performAllDetections(dataDir: String): List<DetectionResult> {
+        return buildList {
+            add(detectSystemLevelDualApp())
+            add(detectUserLevelDualAppJava(dataDir))
+            add(detectUserLevelDualAppNative(dataDir))
+            add(detectUserLevelDualAppEx(dataDir))
+        }
+    }
+    
+    private fun detectSystemLevelDualApp(): DetectionResult {
+        return DetectionResult(
+            label = "系统级多开",
+            isDual = DualAppDetector.isSysDualApp()
+        )
+    }
+    
+    private fun detectUserLevelDualAppJava(dataDir: String): DetectionResult {
+        return DetectionResult(
+            label = "用户级多开 Java",
+            isDual = DualAppDetector.isDualApp(dataDir)
+        )
+    }
+    
+    private fun detectUserLevelDualAppNative(dataDir: String): DetectionResult {
+        if (!DualAppDetector.isNativeLibAvailable()) {
+            val errorMsg = DualAppDetector.getNativeLibLoadError() ?: "Native 库未加载"
+            return DetectionResult(
+                label = "用户级多开 Native",
+                isDual = false,
+                isSupported = false,
+                errorMessage = errorMsg
+            )
+        }
+        
+        return try {
+            val result = DualAppDetector.isDualAppNative(dataDir)
+            DetectionResult(
+                label = "用户级多开 Native",
+                isDual = result
+            )
+        } catch (e: UnsatisfiedLinkError) {
+            DetectionResult(
+                label = "用户级多开 Native",
+                isDual = false,
+                isSupported = false,
+                errorMessage = "JNI 函数调用失败: ${e.message ?: "未知错误"}"
+            )
+        } catch (e: Exception) {
+            DetectionResult(
+                label = "用户级多开 Native",
+                isDual = false,
+                isSupported = false,
+                errorMessage = "检测失败: ${e.message ?: "未知错误"}"
+            )
+        }
+    }
+    
+    private fun detectUserLevelDualAppEx(dataDir: String): DetectionResult {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            DetectionResult(
+                label = "用户级多开 EX",
+                isDual = DualAppDetector.isDualAppEx(dataDir)
+            )
+        } else {
+            DetectionResult(
+                label = "用户级多开 EX",
+                isDual = false,
+                isSupported = false
+            )
+        }
+    }
+    
+    private fun collectUidInfo(): UidInfo {
+        return UidInfo(
+            uid = Process.myUid(),
+            userIdByReflect = DualAppDetector.getUserIdByReflect(),
+            userIdWithoutReflection = DualAppDetector.getUserId()
+        )
+    }
+    
+    private data class AppInfo(
+        val dataDir: String,
+        val packageName: String
+    )
 }
 

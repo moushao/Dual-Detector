@@ -8,7 +8,8 @@ import com.dc.dualcheck.DualAppDetector
 data class DetectionResult(
     val label: String,
     val isDual: Boolean,
-    val isSupported: Boolean = true
+    val isSupported: Boolean = true,
+    val errorMessage: String? = null // 失败原因（用于显示错误信息）
 )
 
 /**
