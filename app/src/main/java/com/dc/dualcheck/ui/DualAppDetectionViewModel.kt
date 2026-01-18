@@ -1,11 +1,13 @@
 package com.dc.dualcheck.ui
 
 import android.app.Application
-import android.os.Build
-import android.os.Process
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.dc.dualcheck.DualAppDetector
+import com.dc.dualcheck.detection.AppInfoDetector
+import com.dc.dualcheck.detection.DeviceEnvironmentDetector
+import com.dc.dualcheck.detection.DualAppDetectionDetector
+import com.dc.dualcheck.detection.UidInfoDetector
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +15,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 多开检测 ViewModel
- * 负责执行所有检测方法并管理 UI 状态
+ * 负责协调各个检测模块，实现并行独立检测
  */
 class DualAppDetectionViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -25,17 +27,38 @@ class DualAppDetectionViewModel(application: Application) : AndroidViewModel(app
     }
 
     /**
-     * 执行所有检测方法
+     * 执行所有检测方法（并行执行）
      */
     fun performDetection() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
 
             try {
+                val application = getApplication<Application>()
                 val appInfo = getApplicationInfo()
-                val results = performAllDetections(appInfo.dataDir)
-                val deviceInfo = DualAppDetector.detectDeviceEnvironment()
-                val uidInfo = collectUidInfo()
+                
+                // 并行执行所有检测模块
+                val dualAppResultsDeferred = async {
+                    DualAppDetectionDetector.detect(appInfo.dataDir)
+                }
+                
+                val deviceInfoDeferred = async {
+                    DeviceEnvironmentDetector.detect()
+                }
+                
+                val uidInfoDeferred = async {
+                    UidInfoDetector.detect()
+                }
+                
+                val signatureInfoDeferred = async {
+                    AppInfoDetector.detect(application)
+                }
+                
+                // 等待所有检测完成
+                val results = dualAppResultsDeferred.await()
+                val deviceInfo = deviceInfoDeferred.await()
+                val uidInfo = uidInfoDeferred.await()
+                val signatureInfo = signatureInfoDeferred.await()
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
@@ -43,7 +66,8 @@ class DualAppDetectionViewModel(application: Application) : AndroidViewModel(app
                     dataDir = appInfo.dataDir,
                     packageName = appInfo.packageName,
                     deviceInfo = deviceInfo,
-                    uidInfo = uidInfo
+                    uidInfo = uidInfo,
+                    signatureInfo = signatureInfo
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false)
@@ -56,86 +80,6 @@ class DualAppDetectionViewModel(application: Application) : AndroidViewModel(app
         return AppInfo(
             dataDir = application.applicationInfo.dataDir,
             packageName = application.packageName
-        )
-    }
-    
-    private fun performAllDetections(dataDir: String): List<DetectionResult> {
-        return buildList {
-            add(detectSystemLevelDualApp())
-            add(detectUserLevelDualAppJava(dataDir))
-            add(detectUserLevelDualAppNative(dataDir))
-            add(detectUserLevelDualAppEx(dataDir))
-        }
-    }
-    
-    private fun detectSystemLevelDualApp(): DetectionResult {
-        return DetectionResult(
-            label = "系统级多开",
-            isDual = DualAppDetector.isSysDualApp()
-        )
-    }
-    
-    private fun detectUserLevelDualAppJava(dataDir: String): DetectionResult {
-        return DetectionResult(
-            label = "用户级多开 Java",
-            isDual = DualAppDetector.isDualApp(dataDir)
-        )
-    }
-    
-    private fun detectUserLevelDualAppNative(dataDir: String): DetectionResult {
-        if (!DualAppDetector.isNativeLibAvailable()) {
-            val errorMsg = DualAppDetector.getNativeLibLoadError() ?: "Native 库未加载"
-            return DetectionResult(
-                label = "用户级多开 Native",
-                isDual = false,
-                isSupported = false,
-                errorMessage = errorMsg
-            )
-        }
-        
-        return try {
-            val result = DualAppDetector.isDualAppNative(dataDir)
-            DetectionResult(
-                label = "用户级多开 Native",
-                isDual = result
-            )
-        } catch (e: UnsatisfiedLinkError) {
-            DetectionResult(
-                label = "用户级多开 Native",
-                isDual = false,
-                isSupported = false,
-                errorMessage = "JNI 函数调用失败: ${e.message ?: "未知错误"}"
-            )
-        } catch (e: Exception) {
-            DetectionResult(
-                label = "用户级多开 Native",
-                isDual = false,
-                isSupported = false,
-                errorMessage = "检测失败: ${e.message ?: "未知错误"}"
-            )
-        }
-    }
-    
-    private fun detectUserLevelDualAppEx(dataDir: String): DetectionResult {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            DetectionResult(
-                label = "用户级多开 EX",
-                isDual = DualAppDetector.isDualAppEx(dataDir)
-            )
-        } else {
-            DetectionResult(
-                label = "用户级多开 EX",
-                isDual = false,
-                isSupported = false
-            )
-        }
-    }
-    
-    private fun collectUidInfo(): UidInfo {
-        return UidInfo(
-            uid = Process.myUid(),
-            userIdByReflect = DualAppDetector.getUserIdByReflect(),
-            userIdWithoutReflection = DualAppDetector.getUserId()
         )
     }
     

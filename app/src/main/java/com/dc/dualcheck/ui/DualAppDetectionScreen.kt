@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dc.dualcheck.DualAppDetector
 import com.dc.dualcheck.ui.theme.DualCheckdemoTheme
+import com.dc.dualcheck.ui.components.*
 
 @Composable
 fun DualAppDetectionScreen(
@@ -47,7 +49,6 @@ fun DualAppDetectionScreen(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 标题
                 Text(
                     text = "多开检测",
                     style = MaterialTheme.typography.headlineLarge,
@@ -55,182 +56,30 @@ fun DualAppDetectionScreen(
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
 
-                // 设备环境信息（可折叠）- 移到最头部
+                // 运行环境模块
                 uiState.deviceInfo?.let { deviceInfo ->
-                    ExpandableDeviceInfoCard(deviceInfo = deviceInfo)
+                    DeviceEnvironmentCard(deviceInfo = deviceInfo)
                 }
 
-                // 应用信息（包名和数据目录）
-                if (uiState.packageName.isNotEmpty() || uiState.dataDir.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = "应用信息",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-                            
-                            // 包名
-                            if (uiState.packageName.isNotEmpty()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "包名",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = uiState.packageName,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                }
-                            }
-                            
-                            // 数据目录
-                            if (uiState.dataDir.isNotEmpty()) {
-                                if (uiState.packageName.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Divider(color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.2f))
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Text(
-                                        text = "数据目录",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = uiState.dataDir,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                        maxLines = 2
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                // 应用信息模块
+                AppInfoCard(
+                    packageName = uiState.packageName,
+                    dataDir = uiState.dataDir,
+                    signatureInfo = uiState.signatureInfo
+                )
 
-                // UID 和 UserId 信息
+                // UID 和 UserId 信息模块
                 uiState.uidInfo?.let { uidInfo ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = "UID 和 UserId 信息",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-                            
-                            Divider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // UID - 左右布局
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "UID",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
-                                Text(
-                                    text = uidInfo.uid.toString(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            // getUserIdByReflect - 左右布局
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "反射获取",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
-                                Text(
-                                    text = uidInfo.userIdByReflect.toString(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            
-                            // getUserIdWithoutReflection - 左右布局
-                            uidInfo.userIdWithoutReflection.forEach { (method, userId) ->
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = method,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = userId.toString(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    UidInfoCard(uidInfo = uidInfo)
                 }
 
-                // 检测结果列表（可折叠，默认展开）
+                // 多开检测结果模块
                 if (uiState.isLoading) {
                     CircularProgressIndicator(modifier = Modifier.padding(24.dp))
                 } else if (uiState.results.isNotEmpty()) {
-                    ExpandableDetectionResultsCard(results = uiState.results)
+                    DualAppDetectionCard(results = uiState.results)
                 }
 
-                // 刷新按钮
                 Button(
                     onClick = { viewModel.performDetection() },
                     modifier = Modifier
@@ -244,106 +93,6 @@ fun DualAppDetectionScreen(
     }
 }
 
-@Composable
-fun ExpandableDeviceInfoCard(deviceInfo: DualAppDetector.DeviceInfo) {
-    var isExpanded by remember { mutableStateOf(false) }
-    val containerColor = if (deviceInfo.isEmulator) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer
-    }
-    val contentColor = if (deviceInfo.isEmulator) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // 可点击的标题行 - 运行环境在左，结果在右，箭头在右下
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { isExpanded = !isExpanded },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "运行环境",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = deviceInfo.deviceType,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = if (isExpanded) "收起" else "展开",
-                        tint = contentColor,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .graphicsLayer {
-                                rotationZ = if (isExpanded) 90f else 0f
-                            }
-                    )
-                }
-            }
-
-            // 可折叠的内容
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = expandVertically(animationSpec = tween(300)),
-                exit = shrinkVertically(animationSpec = tween(300))
-            ) {
-                Column {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Divider(color = contentColor.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (!deviceInfo.isEmulator) {
-                        // 真机显示详细信息
-                        DeviceInfoRow("制造商", deviceInfo.manufacturer, isEmulator = false)
-                        DeviceInfoRow("品牌", deviceInfo.brand, isEmulator = false)
-                        DeviceInfoRow("型号", deviceInfo.model, isEmulator = false)
-                        DeviceInfoRow("硬件", deviceInfo.hardware, isEmulator = false)
-                        DeviceInfoRow("设备", deviceInfo.device, isEmulator = false)
-                        DeviceInfoRow("产品", deviceInfo.product, isEmulator = false)
-                        DeviceInfoRow("主板", deviceInfo.board, isEmulator = false)
-                        DeviceInfoRow("Android版本", deviceInfo.androidVersion, isEmulator = false)
-                        DeviceInfoRow("SDK版本", deviceInfo.sdkInt.toString(), isEmulator = false)
-                        // 架构信息
-                        ArchitectureInfoRow(deviceInfo.supportedAbis, isEmulator = false)
-                    } else {
-                        // 模拟器显示基本信息
-                        DeviceInfoRow("型号", deviceInfo.model, isEmulator = true)
-                        DeviceInfoRow("硬件", deviceInfo.hardware, isEmulator = true)
-                        DeviceInfoRow("Android版本", deviceInfo.androidVersion, isEmulator = true)
-                        // 架构信息
-                        ArchitectureInfoRow(deviceInfo.supportedAbis, isEmulator = true)
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun DeviceInfoRow(label: String, value: String, isEmulator: Boolean = false) {
@@ -353,135 +102,87 @@ fun DeviceInfoRow(label: String, value: String, isEmulator: Boolean = false) {
         MaterialTheme.colorScheme.onTertiaryContainer
     }
     
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "$label:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor.copy(alpha = 0.7f)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = textColor
-        )
-    }
+    InfoRow(
+        label = "$label:",
+        value = value,
+        labelColor = textColor.copy(alpha = 0.7f),
+        valueColor = textColor,
+        valueFontWeight = FontWeight.Medium
+    )
 }
 
 @Composable
-fun ArchitectureInfoRow(supportedAbis: List<String>, isEmulator: Boolean = false) {
+fun ArchitectureInfoRow(
+    supportedAbis: List<String>, 
+    currentArchitecture: String? = null,
+    isEmulator: Boolean = false
+) {
     val textColor = if (isEmulator) {
         MaterialTheme.colorScheme.onErrorContainer
     } else {
         MaterialTheme.colorScheme.onTertiaryContainer
     }
     
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 6.dp)
     ) {
-        Text(
-            text = "所有架构:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor.copy(alpha = 0.7f)
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            supportedAbis.forEachIndexed { index, abi ->
-                Text(
-                    text = abi,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = if (index == 0) Color.Red else textColor
-                )
-                if (index < supportedAbis.size - 1) {
-                    Text(
-                        text = ",",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = textColor
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ExpandableDetectionResultsCard(results: List<DetectionResult>) {
-    var isExpanded by remember { mutableStateOf(true) } // 默认展开
-    
-    // 使用自定义浅绿色背景，既不是灰色，也不会和其他卡片重复
-    val customBackgroundColor = Color(0xFFE8F5E9) // 浅绿色
-    val customTextColor = Color(0xFF1B5E20) // 深绿色文字
-    
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = customBackgroundColor
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // 可点击的标题行
+        // 显示当前使用的架构
+        if (currentArchitecture != null) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { isExpanded = !isExpanded },
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "多开检测结果",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = customTextColor
+                    text = "当前架构:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textColor.copy(alpha = 0.7f)
                 )
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "收起" else "展开",
-                    tint = customTextColor,
-                    modifier = Modifier.size(20.dp)
+                Text(
+                    text = currentArchitecture,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Red
                 )
             }
-
-            // 可折叠的内容
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = expandVertically(animationSpec = tween(300)),
-                exit = shrinkVertically(animationSpec = tween(300))
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        
+        // 显示所有支持的架构
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "所有架构:",
+                style = MaterialTheme.typography.bodyMedium,
+                color = textColor.copy(alpha = 0.7f)
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Divider(color = customTextColor.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(12.dp))
+                supportedAbis.forEachIndexed { index, abi ->
+                    // 如果当前架构已知，用红色标注当前使用的架构；否则标注第一个（主架构）
+                    val isCurrentArch = currentArchitecture != null && abi == currentArchitecture
+                    val isPrimaryArch = currentArchitecture == null && index == 0
+                    val shouldHighlight = isCurrentArch || isPrimaryArch
                     
-                    // 显示所有检测结果
-                    results.forEachIndexed { index, result ->
-                        DetectionResultRow(result = result, textColor = customTextColor)
-                        // 添加分隔线（最后一个不添加）
-                        if (index < results.size - 1) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Divider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = customTextColor.copy(alpha = 0.15f)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
+                    Text(
+                        text = abi,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (shouldHighlight) FontWeight.Bold else FontWeight.Medium,
+                        color = if (shouldHighlight) Color.Red else textColor
+                    )
+                    if (index < supportedAbis.size - 1) {
+                        Text(
+                            text = ",",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = textColor
+                        )
                     }
                 }
             }
@@ -490,52 +191,16 @@ fun ExpandableDetectionResultsCard(results: List<DetectionResult>) {
 }
 
 @Composable
-fun DetectionResultRow(result: DetectionResult, textColor: Color) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = result.label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = textColor
-            )
-            if (!result.isSupported) {
-                if (result.errorMessage != null) {
-                    // 显示失败原因（红色）
-                    Text(
-                        text = result.errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                } else {
-                    Text(
-                        text = "不支持",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = textColor.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-        }
-
-        Text(
-            text = if (result.isDual) "阳性 +" else if (result.isSupported) "阴性" else "不支持",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (result.isDual) {
-                MaterialTheme.colorScheme.error
-            } else {
-                textColor.copy(alpha = 0.8f)
-            }
-        )
-    }
+fun IntegrityCheckRow(
+    label: String,
+    isModified: Boolean,
+    textColor: Color
+) {
+    IntegrityStatusRow(
+        label = label,
+        isModified = isModified,
+        labelColor = textColor.copy(alpha = 0.7f)
+    )
 }
 
 @Composable
@@ -584,6 +249,226 @@ fun DetectionResultCard(result: DetectionResult) {
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
+            )
+        }
+    }
+}
+
+@Composable
+fun ExpandableApkIntegrityCard(signatureInfo: SignatureInfo) {
+    var isApkExpanded by remember { mutableStateOf(false) }
+    var isDexExpanded by remember { mutableStateOf(false) }
+    var isNativeExpanded by remember { mutableStateOf(false) }
+    var isManifestExpanded by remember { mutableStateOf(false) }
+    
+    val textColor = MaterialTheme.colorScheme.onSecondaryContainer
+    
+    // APK 文件完整性主项
+    val isApkModified = signatureInfo.originalApkHash != "未设置" && signatureInfo.isApkFileModified
+    
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // APK 文件完整性标题行（可展开/折叠）
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { isApkExpanded = !isApkExpanded },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "APK 文件完整性",
+                style = MaterialTheme.typography.bodyMedium,
+                color = textColor.copy(alpha = 0.7f)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusText(
+                    isPositive = isApkModified,
+                    positiveText = "破坏",
+                    negativeText = "一致",
+                    positiveColor = MaterialTheme.colorScheme.error,
+                    negativeColor = Color(0xFF4CAF50),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = if (isApkExpanded) "收起" else "展开",
+                    tint = textColor,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            rotationZ = if (isApkExpanded) 90f else 0f
+                        }
+                )
+            }
+        }
+        
+        // APK 文件完整性展开内容
+        ExpandableContent(isExpanded = isApkExpanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HashDisplay(
+                originalHash = signatureInfo.originalApkHash,
+                currentHash = signatureInfo.apkFileHash,
+                originalColor = textColor.copy(alpha = 0.6f),
+                currentColor = textColor
+            )
+        }
+        
+        SectionDivider(color = textColor.copy(alpha = 0.2f))
+        
+        // DEX 文件完整性子项
+        ExpandableIntegritySubItem(
+            label = "DEX 文件完整性",
+            isModified = signatureInfo.originalDexHash != "未设置" && signatureInfo.isDexFilesModified,
+            originalHash = signatureInfo.originalDexHash,
+            currentHash = signatureInfo.dexFilesHash,
+            isExpanded = isDexExpanded,
+            onExpandedChange = { isDexExpanded = it },
+            textColor = textColor
+        )
+        
+        SectionDivider(
+            color = textColor.copy(alpha = 0.15f),
+            verticalPadding = PaddingValues(vertical = 8.dp)
+        )
+        
+        // Native 库完整性子项
+        ExpandableIntegritySubItem(
+            label = "Native 库完整性",
+            isModified = signatureInfo.originalNativeLibsHash != "未设置" && signatureInfo.isNativeLibsModified,
+            originalHash = signatureInfo.originalNativeLibsHash,
+            currentHash = signatureInfo.nativeLibsHash,
+            isExpanded = isNativeExpanded,
+            onExpandedChange = { isNativeExpanded = it },
+            textColor = textColor,
+            showInfoIcon = true
+        )
+        
+        SectionDivider(
+            color = textColor.copy(alpha = 0.15f),
+            verticalPadding = PaddingValues(vertical = 8.dp)
+        )
+        
+        // Manifest 完整性子项
+        ExpandableIntegritySubItem(
+            label = "Manifest 完整性",
+            isModified = signatureInfo.originalManifestHash != "未设置" && signatureInfo.isManifestModified,
+            originalHash = signatureInfo.originalManifestHash,
+            currentHash = signatureInfo.manifestHash,
+            isExpanded = isManifestExpanded,
+            onExpandedChange = { isManifestExpanded = it },
+            textColor = textColor
+        )
+    }
+}
+
+@Composable
+fun ExpandableIntegritySubItem(
+    label: String,
+    isModified: Boolean,
+    originalHash: String,
+    currentHash: String,
+    isExpanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    textColor: Color,
+    showInfoIcon: Boolean = false
+) {
+    Column {
+        // 子项标题行（可点击展开/收起）
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onExpandedChange(!isExpanded) },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = textColor.copy(alpha = 0.7f)
+                )
+                if (showInfoIcon) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    var showTooltip by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { showTooltip = !showTooltip },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "提示",
+                                modifier = Modifier.size(16.dp),
+                                tint = textColor.copy(alpha = 0.6f)
+                            )
+                        }
+                        if (showTooltip) {
+                            androidx.compose.ui.window.Popup(
+                                onDismissRequest = { showTooltip = false },
+                                alignment = Alignment.BottomStart,
+                                offset = androidx.compose.ui.unit.IntOffset(0, 40)
+                            ) {
+                                Card(
+                                    modifier = Modifier
+                                        .widthIn(max = 280.dp)
+                                        .padding(8.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "由于代码中 ZipFile.entries() 的遍历顺序与脚本中 find | sort 的顺序不同，会导致两者结果不一致",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusText(
+                    isPositive = isModified,
+                    positiveText = "破坏",
+                    negativeText = "一致",
+                    positiveColor = MaterialTheme.colorScheme.error,
+                    negativeColor = Color(0xFF4CAF50),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = if (isExpanded) "收起" else "展开",
+                    tint = textColor,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            rotationZ = if (isExpanded) 90f else 0f
+                        }
+                )
+            }
+        }
+        
+        // 子项展开内容（显示原始值和当前值）
+        ExpandableContent(isExpanded = isExpanded) {
+            HashDisplay(
+                originalHash = originalHash,
+                currentHash = currentHash,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                originalColor = textColor.copy(alpha = 0.6f),
+                currentColor = textColor,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 3
             )
         }
     }

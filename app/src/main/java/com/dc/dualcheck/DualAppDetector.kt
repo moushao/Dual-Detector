@@ -1,5 +1,7 @@
 package com.dc.dualcheck
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.util.Log
@@ -8,6 +10,7 @@ import java.io.FileOutputStream
 import java.lang.reflect.Field
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.security.MessageDigest
 
 /**
  * 多开检测工具类
@@ -62,6 +65,13 @@ object DualAppDetector {
      * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_isDualAppNative
      */
     private external fun isDualAppNativeNew(path: String): Boolean
+    
+    /**
+     * Native 方法声明：获取当前应用实际使用的 CPU 架构
+     * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_getCurrentArchitecture
+     * @return 当前架构字符串，如 "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+     */
+    private external fun getCurrentArchitecture(): String
 
     /**
      * 检测系统级多开
@@ -231,7 +241,9 @@ object DualAppDetector {
         val fingerprint: String,
         val androidVersion: String,
         val sdkInt: Int,
-        val supportedAbis: List<String> // 设备支持的所有 ABI 架构（按优先级排序，第一个为主架构）
+        val supportedAbis: List<String>, // 设备支持的所有 ABI 架构（按优先级排序，第一个为主架构）
+        val currentArchitecture: String, // 当前应用实际使用的架构
+        val allDetectionInfo: String // 所有检测项信息的拼接字符串，用于分析
     )
 
     /**
@@ -242,10 +254,39 @@ object DualAppDetector {
      * @return DeviceInfo 包含设备类型和详细信息
      */
     fun detectDeviceEnvironment(): DeviceInfo {
-        val isEmulator = checkIsEmulator()
         val supportedAbis = Build.SUPPORTED_ABIS.toList()
         
-        Log.d(TAG, "Device environment - isEmulator: $isEmulator, ABIs: $supportedAbis")
+        // 获取当前应用实际使用的架构
+        val currentArchitecture = try {
+            if (isDualDetectorLibLoaded) {
+                getCurrentArchitecture()
+            } else {
+                // 如果 native 库未加载，使用主架构作为备选
+                supportedAbis.firstOrNull() ?: "unknown"
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get current architecture", e)
+            // 如果获取失败，使用主架构作为备选
+            supportedAbis.firstOrNull() ?: "unknown"
+        }
+        
+        // 先进行常规模拟器检测
+        var isEmulator = checkIsEmulator()
+        
+        // 如果常规检测未判定为模拟器，再根据当前架构进行判断
+        // 如果当前架构是 x86/x86_64，且设备不支持 ARM，则判定为模拟器
+        if (!isEmulator && currentArchitecture != "unknown") {
+            val isEmulatorByArch = EmulatorDetector.checkArchitectureByCurrent(currentArchitecture, supportedAbis)
+            if (isEmulatorByArch) {
+                isEmulator = true
+                Log.d(TAG, "Emulator detected by current architecture: $currentArchitecture")
+            }
+        }
+        
+        Log.d(TAG, "Device environment - isEmulator: $isEmulator, ABIs: $supportedAbis, Current Arch: $currentArchitecture")
+
+        // 生成所有检测项信息的拼接字符串
+        val allDetectionInfo = EmulatorDetector.getAllDetectionInfoString()
 
         return DeviceInfo(
             isEmulator = isEmulator,
@@ -260,7 +301,9 @@ object DualAppDetector {
             fingerprint = Build.FINGERPRINT,
             androidVersion = Build.VERSION.RELEASE,
             sdkInt = Build.VERSION.SDK_INT,
-            supportedAbis = supportedAbis
+            supportedAbis = supportedAbis,
+            currentArchitecture = currentArchitecture,
+            allDetectionInfo = allDetectionInfo
         )
     }
 
@@ -271,6 +314,103 @@ object DualAppDetector {
      */
     private fun checkIsEmulator(): Boolean {
         return EmulatorDetector.detect()
+    }
+    
+    /**
+     * 获取应用版本号
+     * 
+     * @param context 应用上下文
+     * @return 版本号（versionCode）
+     */
+    fun getAppVersionCode(context: Context): Int {
+        return try {
+            val packageInfo = context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_META_DATA
+            )
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get app version code", e)
+            0
+        }
+    }
+    
+    /**
+     * 获取当前应用的签名信息（SHA256）
+     * 
+     * 注意：即使是 debug 版本，Android 也会使用默认的 debug keystore 进行签名
+     * Debug 签名通常位于：~/.android/debug.keystore
+     * 
+     * @param context 应用上下文
+     * @return 签名的 SHA256 值（十六进制字符串）
+     */
+    fun getCurrentSignature(context: Context): String {
+        return try {
+            val packageManager = context.packageManager
+            val packageName = context.packageName
+            
+            val signatureBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                // Android 9.0+ 使用新的 API
+                val packageInfo = packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                val signingInfo = packageInfo.signingInfo
+                if (signingInfo == null || signingInfo.apkContentsSigners.isEmpty()) {
+                    Log.w(TAG, "No signing certificates found")
+                    return "无签名"
+                }
+                signingInfo.apkContentsSigners[0].toByteArray()
+            } else {
+                // Android 9.0 以下使用旧的 API
+                @Suppress("DEPRECATION")
+                val packageInfo = packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_SIGNATURES
+                )
+                val signatures = packageInfo.signatures
+                if (signatures.isNullOrEmpty()) {
+                    Log.w(TAG, "No signatures found")
+                    return "无签名"
+                }
+                signatures[0].toByteArray()
+            }
+            
+            // 计算 SHA256
+            val md = MessageDigest.getInstance("SHA-256")
+            val digest = md.digest(signatureBytes)
+            
+            // 转换为十六进制字符串
+            val signatureHash = digest.joinToString("") { "%02x".format(it) }
+            
+            Log.d(TAG, "Current signature (SHA256): $signatureHash")
+            signatureHash
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get signature", e)
+            "获取失败"
+        }
+    }
+    
+    /**
+     * 检查应用是否被重新打包
+     * 
+     * @param context 应用上下文
+     * @param originalSignature 原始签名信息（SHA256）
+     * @return true 如果被重新打包（签名不匹配），false 否则
+     */
+    fun isRepackaged(context: Context, originalSignature: String): Boolean {
+        if (originalSignature.isBlank()) {
+            Log.w(TAG, "Original signature is blank, cannot determine if repackaged")
+            return false
+        }
+        
+        val currentSignature = getCurrentSignature(context)
+        val isRepackaged = currentSignature != originalSignature
+        
+        Log.d(TAG, "Signature check - Original: $originalSignature, Current: $currentSignature, Repackaged: $isRepackaged")
+        
+        return isRepackaged
     }
 }
 

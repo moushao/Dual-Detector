@@ -99,3 +99,40 @@ Java_com_dc_dualcheck_DualAppDetector_isDualAppNativeNew(
     // 如果返回 -1，说明父目录不可读，是正常环境
     return (result == 0) ? JNI_TRUE : JNI_FALSE;
 }
+
+/**
+ * Native 方法：获取当前应用实际使用的 CPU 架构
+ * 
+ * 通过预处理器宏判断编译时的架构，这是最准确的方法
+ * 因为 native 代码在编译时就确定了架构
+ * 
+ * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_getCurrentArchitecture
+ * 
+ * @param env JNI 环境指针
+ * @param thiz Java 对象（静态方法中通常为 null）
+ * @return 当前架构字符串，如 "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+ */
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_dc_dualcheck_DualAppDetector_getCurrentArchitecture(
+    JNIEnv *env,
+    jobject thiz) {
+    
+    const char* arch = nullptr;
+    
+    // 使用预处理器宏判断架构
+    // 这些宏在编译时就已经确定，无法被运行时修改
+#if defined(__aarch64__) || defined(_M_ARM64)
+    arch = "arm64-v8a";
+#elif defined(__arm__) || defined(_M_ARM)
+    arch = "armeabi-v7a";
+#elif defined(__i386__) || defined(_M_IX86)
+    arch = "x86";
+#elif defined(__x86_64__) || defined(_M_X64)
+    arch = "x86_64";
+#else
+    arch = "unknown";
+#endif
+    
+    LOGD("getCurrentArchitecture: %s", arch);
+    return env->NewStringUTF(arch);
+}

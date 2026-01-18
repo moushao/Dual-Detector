@@ -1,0 +1,224 @@
+<mxfile host="app.diagrams.net" modified="2024-01-01T00:00:00.000Z" agent="5.0" version="21.0.0" etag="drawio" type="device">
+  <diagram name="Android应用分身和多开对抗方案" id="flowchart">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        
+        <!-- 开始节点 -->
+        <mxCell id="start" value="应用启动" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=16;" vertex="1" parent="1">
+          <mxGeometry x="700" y="40" width="200" height="60" as="geometry" />
+        </mxCell>
+        
+        <!-- 并行检测区域 -->
+        <mxCell id="parallel_start" value="并行执行检测" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="650" y="140" width="300" height="50" as="geometry" />
+        </mxCell>
+        
+        <!-- 检测维度1：系统级多开（权重40） -->
+        <mxCell id="check1" value="系统级多开检测&#xa;权重: 40分&#xa;检测方法:&#xa;• UID/UserId计算&#xa;• UserHandle反射" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="200" y="230" width="280" height="120" as="geometry" />
+        </mxCell>
+        
+        <!-- 检测维度2：重打包检测（权重30） -->
+        <mxCell id="check2" value="应用重打包检测&#xa;权重: 30分&#xa;检测方法:&#xa;• 签名校验(10分)&#xa;• APK完整性(8分)&#xa;• DEX完整性(6分)&#xa;• Native完整性(4分)&#xa;• Manifest完整性(2分)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="520" y="230" width="280" height="120" as="geometry" />
+        </mxCell>
+        
+        <!-- 检测维度3：用户级多开（权重20） -->
+        <mxCell id="check3" value="用户级多开检测&#xa;权重: 20分&#xa;检测方法:&#xa;• Java层检测(6分)&#xa;• Native层检测(8分)&#xa;• EX扩展检测(6分)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="840" y="230" width="280" height="120" as="geometry" />
+        </mxCell>
+        
+        <!-- 检测维度4：模拟器检测（权重10） -->
+        <mxCell id="check4" value="模拟器检测&#xa;权重: 10分&#xa;检测方法:&#xa;• Build信息检测&#xa;• 系统属性检测&#xa;• 硬件特征检测" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="230" width="280" height="120" as="geometry" />
+        </mxCell>
+        
+        <!-- 评分汇总 -->
+        <mxCell id="score_calc" value="计算综合风险评分&#xa;总分 = Σ(检测项得分 × 权重)&#xa;满分: 100分" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=13;align=left;" vertex="1" parent="1">
+          <mxGeometry x="650" y="390" width="300" height="60" as="geometry" />
+        </mxCell>
+        
+        <!-- 评分判断 -->
+        <mxCell id="score_judge" value="风险评分判断" style="rhombus;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="680" y="490" width="240" height="100" as="geometry" />
+        </mxCell>
+        
+        <!-- 高风险 -->
+        <mxCell id="high_risk" value="高风险&#xa;评分 ≥ 60分" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="200" y="640" width="200" height="80" as="geometry" />
+        </mxCell>
+        
+        <!-- 中风险 -->
+        <mxCell id="medium_risk" value="中风险&#xa;30分 ≤ 评分 &lt; 60分" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="500" y="640" width="200" height="80" as="geometry" />
+        </mxCell>
+        
+        <!-- 低风险 -->
+        <mxCell id="low_risk" value="低风险&#xa;10分 ≤ 评分 &lt; 30分" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="800" y="640" width="200" height="80" as="geometry" />
+        </mxCell>
+        
+        <!-- 正常 -->
+        <mxCell id="normal" value="正常&#xa;评分 &lt; 10分" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="640" width="200" height="80" as="geometry" />
+        </mxCell>
+        
+        <!-- 对抗策略：高风险 -->
+        <mxCell id="action_high" value="对抗策略（高风险）&#xa;1. 立即拒绝服务&#xa;2. 上报风控系统&#xa;3. 记录详细日志&#xa;4. 封禁设备/账号" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="200" y="760" width="200" height="100" as="geometry" />
+        </mxCell>
+        
+        <!-- 对抗策略：中风险 -->
+        <mxCell id="action_medium" value="对抗策略（中风险）&#xa;1. 限制核心功能&#xa;2. 增强风控验证&#xa;3. 上报风控系统&#xa;4. 记录日志" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="500" y="760" width="200" height="100" as="geometry" />
+        </mxCell>
+        
+        <!-- 对抗策略：低风险 -->
+        <mxCell id="action_low" value="对抗策略（低风险）&#xa;1. 标记可疑&#xa;2. 记录日志&#xa;3. 轻度限制功能" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="800" y="760" width="200" height="100" as="geometry" />
+        </mxCell>
+        
+        <!-- 正常运行 -->
+        <mxCell id="action_normal" value="正常运行&#xa;允许所有功能" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="760" width="200" height="100" as="geometry" />
+        </mxCell>
+        
+        <!-- 结束节点 -->
+        <mxCell id="end" value="结束" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=16;" vertex="1" parent="1">
+          <mxGeometry x="700" y="900" width="200" height="60" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：开始到并行检测 -->
+        <mxCell id="edge1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;" edge="1" parent="1" source="start" target="parallel_start">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：并行检测到各检测维度 -->
+        <mxCell id="edge2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="parallel_start" target="check1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="parallel_start" target="check2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="parallel_start" target="check3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="parallel_start" target="check4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：各检测维度到评分汇总 -->
+        <mxCell id="edge6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="check1" target="score_calc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="check2" target="score_calc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="check3" target="score_calc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;" edge="1" parent="1" source="check4" target="score_calc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：评分汇总到判断 -->
+        <mxCell id="edge10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;" edge="1" parent="1" source="score_calc" target="score_judge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：判断到各风险等级 -->
+        <mxCell id="edge11" value="≥60" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#b85450;" edge="1" parent="1" source="score_judge" target="high_risk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge12" value="30-59" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#d79b00;" edge="1" parent="1" source="score_judge" target="medium_risk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge13" value="10-29" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#d6b656;" edge="1" parent="1" source="score_judge" target="low_risk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge14" value="&lt;10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#82b366;" edge="1" parent="1" source="score_judge" target="normal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：风险等级到对抗策略 -->
+        <mxCell id="edge15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#b85450;" edge="1" parent="1" source="high_risk" target="action_high">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#d79b00;" edge="1" parent="1" source="medium_risk" target="action_medium">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#d6b656;" edge="1" parent="1" source="low_risk" target="action_low">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="edge18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#82b366;" edge="1" parent="1" source="normal" target="action_normal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        
+        <!-- 连接线：所有对抗策略到结束 -->
+        <mxCell id="edge19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#b85450;" edge="1" parent="1" source="action_high" target="end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="300" y="900" />
+              <mxPoint x="800" y="900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        
+        <mxCell id="edge20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#d79b00;" edge="1" parent="1" source="action_medium" target="end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="900" />
+              <mxPoint x="800" y="900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        
+        <mxCell id="edge21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#d6b656;" edge="1" parent="1" source="action_low" target="end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="900" />
+              <mxPoint x="800" y="900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        
+        <mxCell id="edge22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#82b366;" edge="1" parent="1" source="action_normal" target="end">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="900" />
+              <mxPoint x="800" y="900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        
+        <!-- 权重说明 -->
+        <mxCell id="note1" value="权重设计说明：&#xa;• 系统级多开(40分)：最可靠，无法绕过&#xa;• 重打包检测(30分)：基础安全，必须检测&#xa;• 用户级多开(20分)：常见场景，需要组合检测&#xa;• 模拟器检测(10分)：辅助检测，可能误报" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="320" height="100" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="note2" value="评分规则：&#xa;• 每个检测项：检测到=满分，未检测到=0分&#xa;• 综合评分 = Σ(检测项得分 × 权重)&#xa;• 评分阈值可动态调整" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="160" width="320" height="80" as="geometry" />
+        </mxCell>
+        
+        <mxCell id="note3" value="优势：&#xa;1. 并行检测，性能更好&#xa;2. 权重设计，重点突出&#xa;3. 分级处理，策略灵活&#xa;4. 易于扩展和维护" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="260" width="320" height="80" as="geometry" />
+        </mxCell>
+        
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
