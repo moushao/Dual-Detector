@@ -112,78 +112,42 @@ fun DeviceInfoRow(label: String, value: String, isEmulator: Boolean = false) {
 }
 
 @Composable
-fun ArchitectureInfoRow(
-    supportedAbis: List<String>, 
-    currentArchitecture: String? = null,
-    isEmulator: Boolean = false
-) {
+fun ArchitectureInfoRow(supportedAbis: List<String>, isEmulator: Boolean = false) {
     val textColor = if (isEmulator) {
         MaterialTheme.colorScheme.onErrorContainer
     } else {
         MaterialTheme.colorScheme.onTertiaryContainer
     }
     
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // 显示当前使用的架构
-        if (currentArchitecture != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "当前架构:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = textColor.copy(alpha = 0.7f)
-                )
-                Text(
-                    text = currentArchitecture,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Red
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-        }
-        
-        // 显示所有支持的架构
+        Text(
+            text = "所有架构:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = textColor.copy(alpha = 0.7f)
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "所有架构:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = textColor.copy(alpha = 0.7f)
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                supportedAbis.forEachIndexed { index, abi ->
-                    // 如果当前架构已知，用红色标注当前使用的架构；否则标注第一个（主架构）
-                    val isCurrentArch = currentArchitecture != null && abi == currentArchitecture
-                    val isPrimaryArch = currentArchitecture == null && index == 0
-                    val shouldHighlight = isCurrentArch || isPrimaryArch
-                    
+            supportedAbis.forEachIndexed { index, abi ->
+                Text(
+                    text = abi,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (index == 0) Color.Red else textColor
+                )
+                if (index < supportedAbis.size - 1) {
                     Text(
-                        text = abi,
+                        text = ",",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (shouldHighlight) FontWeight.Bold else FontWeight.Medium,
-                        color = if (shouldHighlight) Color.Red else textColor
+                        color = textColor
                     )
-                    if (index < supportedAbis.size - 1) {
-                        Text(
-                            text = ",",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = textColor
-                        )
-                    }
                 }
             }
         }

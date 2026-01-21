@@ -67,11 +67,19 @@ object DualAppDetector {
     private external fun isDualAppNativeNew(path: String): Boolean
     
     /**
-     * Native 方法声明：获取当前应用实际使用的 CPU 架构
-     * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_getCurrentArchitecture
-     * @return 当前架构字符串，如 "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+     * Native 方法声明：增强的直接系统调用检测
+     * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_detectDualAppEnhancedNative
+     * @param dataDir 应用数据目录路径
+     * @return 检测结果 JSON 字符串
      */
-    private external fun getCurrentArchitecture(): String
+    private external fun detectDualAppEnhancedNative(dataDir: String): String
+    
+    /**
+     * Native 方法声明：检测 Hook 框架
+     * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_detectHookFrameworksNative
+     * @return 检测到的 Hook 框架列表 JSON 字符串
+     */
+    private external fun detectHookFrameworksNativeInternal(): String
 
     /**
      * 检测系统级多开
@@ -224,6 +232,40 @@ object DualAppDetector {
      * 检查 Native 库是否可用
      */
     fun isNativeLibAvailable(): Boolean = isDualDetectorLibLoaded
+    
+    /**
+     * 增强的直接系统调用检测
+     * 使用多个系统调用进行交叉验证
+     * @param dataDir 应用数据目录路径
+     * @return 检测结果 JSON 字符串，如果 Native 库不可用则返回 null
+     */
+    fun detectDualAppEnhanced(dataDir: String): String? {
+        if (!isDualDetectorLibLoaded) {
+            return null
+        }
+        return try {
+            detectDualAppEnhancedNative(dataDir)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error calling detectDualAppEnhancedNative", e)
+            null
+        }
+    }
+    
+    /**
+     * 检测 Hook 框架（Native 实现）
+     * @return 检测结果 JSON 字符串，如果 Native 库不可用则返回 null
+     */
+    fun detectHookFrameworksNative(): String? {
+        if (!isDualDetectorLibLoaded) {
+            return null
+        }
+        return try {
+            detectHookFrameworksNativeInternal()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error calling detectHookFrameworksNativeInternal", e)
+            null
+        }
+    }
 
     /**
      * 设备信息数据类
@@ -242,7 +284,6 @@ object DualAppDetector {
         val androidVersion: String,
         val sdkInt: Int,
         val supportedAbis: List<String>, // 设备支持的所有 ABI 架构（按优先级排序，第一个为主架构）
-        val currentArchitecture: String, // 当前应用实际使用的架构
         val allDetectionInfo: String // 所有检测项信息的拼接字符串，用于分析
     )
 
@@ -254,36 +295,10 @@ object DualAppDetector {
      * @return DeviceInfo 包含设备类型和详细信息
      */
     fun detectDeviceEnvironment(): DeviceInfo {
+        val isEmulator = checkIsEmulator()
         val supportedAbis = Build.SUPPORTED_ABIS.toList()
         
-        // 获取当前应用实际使用的架构
-        val currentArchitecture = try {
-            if (isDualDetectorLibLoaded) {
-                getCurrentArchitecture()
-            } else {
-                // 如果 native 库未加载，使用主架构作为备选
-                supportedAbis.firstOrNull() ?: "unknown"
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to get current architecture", e)
-            // 如果获取失败，使用主架构作为备选
-            supportedAbis.firstOrNull() ?: "unknown"
-        }
-        
-        // 先进行常规模拟器检测
-        var isEmulator = checkIsEmulator()
-        
-        // 如果常规检测未判定为模拟器，再根据当前架构进行判断
-        // 如果当前架构是 x86/x86_64，且设备不支持 ARM，则判定为模拟器
-        if (!isEmulator && currentArchitecture != "unknown") {
-            val isEmulatorByArch = EmulatorDetector.checkArchitectureByCurrent(currentArchitecture, supportedAbis)
-            if (isEmulatorByArch) {
-                isEmulator = true
-                Log.d(TAG, "Emulator detected by current architecture: $currentArchitecture")
-            }
-        }
-        
-        Log.d(TAG, "Device environment - isEmulator: $isEmulator, ABIs: $supportedAbis, Current Arch: $currentArchitecture")
+        Log.d(TAG, "Device environment - isEmulator: $isEmulator, ABIs: $supportedAbis")
 
         // 生成所有检测项信息的拼接字符串
         val allDetectionInfo = EmulatorDetector.getAllDetectionInfoString()
@@ -302,7 +317,6 @@ object DualAppDetector {
             androidVersion = Build.VERSION.RELEASE,
             sdkInt = Build.VERSION.SDK_INT,
             supportedAbis = supportedAbis,
-            currentArchitecture = currentArchitecture,
             allDetectionInfo = allDetectionInfo
         )
     }

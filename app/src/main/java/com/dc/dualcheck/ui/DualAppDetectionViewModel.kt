@@ -39,7 +39,7 @@ class DualAppDetectionViewModel(application: Application) : AndroidViewModel(app
                 
                 // 并行执行所有检测模块
                 val dualAppResultsDeferred = async {
-                    DualAppDetectionDetector.detect(appInfo.dataDir)
+                    DualAppDetectionDetector.detect(application, appInfo.dataDir)
                 }
                 
                 val deviceInfoDeferred = async {

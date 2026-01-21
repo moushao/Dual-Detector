@@ -9,7 +9,8 @@ data class DetectionResult(
     val label: String,
     val isDual: Boolean,
     val isSupported: Boolean = true,
-    val errorMessage: String? = null // 失败原因（用于显示错误信息）
+    val errorMessage: String? = null, // 失败原因（用于显示错误信息）
+    val details: String? = null // 详细信息（用于显示具体检测到的内容）
 )
 
 /**

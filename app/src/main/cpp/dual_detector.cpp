@@ -2,7 +2,9 @@
 #include <string>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <cstring>
+#include <cstdio>
 #include <android/log.h>
 
 #define TAG "DualAppDetector"
@@ -101,38 +103,167 @@ Java_com_dc_dualcheck_DualAppDetector_isDualAppNativeNew(
 }
 
 /**
- * Native 方法：获取当前应用实际使用的 CPU 架构
+ * Native 方法：增强的直接系统调用检测
+ * 使用多个系统调用进行交叉验证，绕过 Hook
  * 
- * 通过预处理器宏判断编译时的架构，这是最准确的方法
- * 因为 native 代码在编译时就确定了架构
- * 
- * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_getCurrentArchitecture
+ * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_detectDualAppEnhancedNative
  * 
  * @param env JNI 环境指针
- * @param thiz Java 对象（静态方法中通常为 null）
- * @return 当前架构字符串，如 "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+ * @param thiz Java 对象
+ * @param dataDir 应用数据目录路径
+ * @return 检测结果 JSON 字符串
  */
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_dc_dualcheck_DualAppDetector_getCurrentArchitecture(
+Java_com_dc_dualcheck_DualAppDetector_detectDualAppEnhancedNative(
+    JNIEnv *env,
+    jobject thiz,
+    jstring dataDir) {
+    
+    if (dataDir == nullptr) {
+        LOGE("detectDualAppEnhanced: dataDir is null");
+        return env->NewStringUTF("{\"error\":\"dataDir is null\"}");
+    }
+    
+    const char *dataDirStr = env->GetStringUTFChars(dataDir, nullptr);
+    if (dataDirStr == nullptr) {
+        return env->NewStringUTF("{\"error\":\"failed to get string chars\"}");
+    }
+    
+    // 构建父目录路径
+    size_t pathLen = strlen(dataDirStr);
+    size_t parentPathLen = pathLen + 4;
+    char *parentPath = new char[parentPathLen];
+    strcpy(parentPath, dataDirStr);
+    strcat(parentPath, "/..");
+    
+    // 检测1: access() 系统调用
+    int accessResult = access(parentPath, R_OK);
+    bool accessDetected = (accessResult == 0);
+    
+    // 检测2: stat() 系统调用 - 检查父目录是否存在且可读
+    struct stat st;
+    int statResult = stat(parentPath, &st);
+    bool statDetected = (statResult == 0 && S_ISDIR(st.st_mode));
+    
+    // 检测3: opendir() 系统调用 - 尝试打开父目录
+    bool opendirDetected = false;
+    DIR *dir = opendir(parentPath);
+    if (dir != nullptr) {
+        opendirDetected = true;
+        closedir(dir);
+    }
+    
+    // 检测4: readlink() - 检查路径是否为符号链接（多开环境可能使用符号链接）
+    char realPath[1024];
+    ssize_t readlinkResult = readlink(dataDirStr, realPath, sizeof(realPath) - 1);
+    bool isSymlink = (readlinkResult != -1);
+    if (isSymlink) {
+        realPath[readlinkResult] = '\0';
+    }
+    
+    // 构建结果 JSON
+    bool detected = accessDetected || statDetected || opendirDetected;
+    char result[2048];
+    snprintf(result, sizeof(result),
+        "{\"access\":%s,\"stat\":%s,\"opendir\":%s,\"isSymlink\":%s,\"detected\":%s}",
+        accessDetected ? "true" : "false",
+        statDetected ? "true" : "false",
+        opendirDetected ? "true" : "false",
+        isSymlink ? "true" : "false",
+        detected ? "true" : "false"
+    );
+    
+    delete[] parentPath;
+    env->ReleaseStringUTFChars(dataDir, dataDirStr);
+    
+    return env->NewStringUTF(result);
+}
+
+/**
+ * Native 方法：检测 Hook 框架
+ * 检查 /proc/self/maps 中是否有可疑的 Hook 框架 so 库
+ * 
+ * JNI 函数名：Java_com_dc_dualcheck_DualAppDetector_detectHookFrameworksNativeInternal
+ * 
+ * @param env JNI 环境指针
+ * @param thiz Java 对象
+ * @return 检测到的 Hook 框架列表 JSON 字符串
+ */
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_dc_dualcheck_DualAppDetector_detectHookFrameworksNativeInternal(
     JNIEnv *env,
     jobject thiz) {
     
-    const char* arch = nullptr;
+    // Hook 框架特征库名列表
+    const char* hookLibs[] = {
+        "libjiagu_vip",
+        "libjiagu",
+        "libxInline",
+        "libDroidPluginEngineProtected",
+        "libDroidPlugin",
+        "libsubstrate",
+        "libfrida",
+        "libhook",
+        "libvirtual",
+        "libparallel",
+        "libclone",
+        "libdual",
+        "libmulti",
+        "StubApp",
+        "QHClassLoader",
+        "DtcLoader"
+    };
     
-    // 使用预处理器宏判断架构
-    // 这些宏在编译时就已经确定，无法被运行时修改
-#if defined(__aarch64__) || defined(_M_ARM64)
-    arch = "arm64-v8a";
-#elif defined(__arm__) || defined(_M_ARM)
-    arch = "armeabi-v7a";
-#elif defined(__i386__) || defined(_M_IX86)
-    arch = "x86";
-#elif defined(__x86_64__) || defined(_M_X64)
-    arch = "x86_64";
-#else
-    arch = "unknown";
-#endif
+    FILE *mapsFile = fopen("/proc/self/maps", "r");
+    if (mapsFile == nullptr) {
+        return env->NewStringUTF("{\"error\":\"cannot open /proc/self/maps\"}");
+    }
     
-    LOGD("getCurrentArchitecture: %s", arch);
-    return env->NewStringUTF(arch);
+    char line[1024];
+    char detectedLibs[8192] = "{";
+    bool first = true;
+    int detectedCount = 0;
+    bool foundLibs[sizeof(hookLibs) / sizeof(hookLibs[0])] = {false};
+    
+    while (fgets(line, sizeof(line), mapsFile) != nullptr) {
+        // 检查每一行是否包含 Hook 框架特征
+        for (int i = 0; i < sizeof(hookLibs) / sizeof(hookLibs[0]); i++) {
+            if (!foundLibs[i] && strstr(line, hookLibs[i]) != nullptr) {
+                foundLibs[i] = true;
+                if (!first) {
+                    strcat(detectedLibs, ",");
+                }
+                first = false;
+                
+                // 提取库路径（通常在最后一列）
+                char *lastSpace = strrchr(line, ' ');
+                if (lastSpace != nullptr) {
+                    char libPath[512];
+                    int scanned = sscanf(lastSpace + 1, "%511s", libPath);
+                    if (scanned > 0) {
+                        char entry[1024];
+                        snprintf(entry, sizeof(entry), "\"%s\":\"%s\"", hookLibs[i], libPath);
+                        strcat(detectedLibs, entry);
+                    } else {
+                        char entry[512];
+                        snprintf(entry, sizeof(entry), "\"%s\":\"found\"", hookLibs[i]);
+                        strcat(detectedLibs, entry);
+                    }
+                } else {
+                    char entry[512];
+                    snprintf(entry, sizeof(entry), "\"%s\":\"found\"", hookLibs[i]);
+                    strcat(detectedLibs, entry);
+                }
+                detectedCount++;
+            }
+        }
+    }
+    
+    fclose(mapsFile);
+    
+    strcat(detectedLibs, "}");
+    char result[10240];
+    snprintf(result, sizeof(result), "{\"count\":%d,\"libs\":%s}", detectedCount, detectedLibs);
+    
+    return env->NewStringUTF(result);
 }

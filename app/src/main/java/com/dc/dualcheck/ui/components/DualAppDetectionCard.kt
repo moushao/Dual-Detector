@@ -1,5 +1,6 @@
 package com.dc.dualcheck.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -71,47 +72,98 @@ fun DualAppDetectionCard(
 
 @Composable
 private fun DetectionResultRow(result: DetectionResult, textColor: Color) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    var isExpanded by remember { mutableStateOf(false) }
+    
+    Column(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = result.label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = textColor
+        // 可点击的标题行
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { isExpanded = !isExpanded }
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 如果有详细信息，显示展开/收起图标
+                if (result.details != null || result.errorMessage != null) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (isExpanded) "收起" else "展开",
+                        tint = textColor,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .padding(end = 8.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = result.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = textColor
+                    )
+                    if (!result.isSupported && result.errorMessage != null && !isExpanded) {
+                        Text(
+                            text = result.errorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    } else if (result.isSupported && result.details != null && !isExpanded) {
+                        // 显示简要信息（第一行）
+                        val firstLine = result.details.split("\n").firstOrNull() ?: ""
+                        if (firstLine.isNotEmpty()) {
+                            Text(
+                                text = firstLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = textColor.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(top = 2.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            StatusText(
+                isPositive = result.isDual,
+                positiveText = "阳性 +",
+                negativeText = if (result.isSupported) "阴性" else "不支持",
+                positiveColor = MaterialTheme.colorScheme.error,
+                negativeColor = textColor.copy(alpha = 0.8f)
             )
-            if (!result.isSupported) {
+        }
+        
+        // 可折叠的详细信息
+        if (isExpanded && (result.details != null || result.errorMessage != null)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 26.dp, bottom = 8.dp, top = 4.dp)
+            ) {
+                if (result.details != null) {
+                    Text(
+                        text = result.details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textColor.copy(alpha = 0.9f)
+                    )
+                }
                 if (result.errorMessage != null) {
-                    // 显示失败原因（红色）
                     Text(
                         text = result.errorMessage,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                } else {
-                    Text(
-                        text = "不支持",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = textColor.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = if (result.details != null) 4.dp else 0.dp)
                     )
                 }
             }
         }
-
-        StatusText(
-            isPositive = result.isDual,
-            positiveText = "阳性 +",
-            negativeText = if (result.isSupported) "阴性" else "不支持",
-            positiveColor = MaterialTheme.colorScheme.error,
-            negativeColor = textColor.copy(alpha = 0.8f)
-        )
     }
 }
 

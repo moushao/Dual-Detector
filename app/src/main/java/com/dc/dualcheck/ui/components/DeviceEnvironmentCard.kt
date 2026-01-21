@@ -65,12 +65,8 @@ fun DeviceEnvironmentCard(
             DeviceInfoRow("主板", deviceInfo.board, isEmulator = deviceInfo.isEmulator)
             DeviceInfoRow("Android版本", deviceInfo.androidVersion, isEmulator = deviceInfo.isEmulator)
             DeviceInfoRow("SDK版本", deviceInfo.sdkInt.toString(), isEmulator = deviceInfo.isEmulator)
-            // 架构信息（显示当前使用的架构和所有支持的架构）
-            ArchitectureInfoRow(
-                supportedAbis = deviceInfo.supportedAbis,
-                currentArchitecture = deviceInfo.currentArchitecture,
-                isEmulator = deviceInfo.isEmulator
-            )
+            // 架构信息
+            ArchitectureInfoRow(deviceInfo.supportedAbis, isEmulator = deviceInfo.isEmulator)
             
             // 所有检测项信息（真机和模拟器都显示）
             // SectionDivider(color = contentColor.copy(alpha = 0.2f))

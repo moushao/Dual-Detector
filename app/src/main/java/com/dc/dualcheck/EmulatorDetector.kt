@@ -160,36 +160,6 @@ internal object EmulatorDetector {
     }
     
     /**
-     * 根据当前应用实际使用的架构检测是否为模拟器
-     * 
-     * 如果当前架构是 x86/x86_64，且设备不支持 ARM 架构，则很可能是模拟器
-     * 
-     * @param currentArchitecture 当前应用实际使用的架构
-     * @param supportedAbis 设备支持的所有架构列表
-     * @return true 如果根据架构判断为模拟器
-     */
-    fun checkArchitectureByCurrent(currentArchitecture: String, supportedAbis: List<String>): Boolean {
-        // 检查当前架构是否为 x86 系列
-        val isCurrentX86 = currentArchitecture.contains("x86", ignoreCase = true)
-        
-        if (!isCurrentX86) {
-            return false
-        }
-        
-        // 检查设备是否支持 ARM 架构
-        val hasArm = supportedAbis.any { it.contains("arm", ignoreCase = true) }
-        
-        // 如果当前使用 x86 架构，且设备不支持 ARM，很可能是模拟器
-        val isEmulator = !hasArm
-        
-        if (isEmulator) {
-            Log.d(TAG, "Emulator detected via CURRENT ARCHITECTURE: $currentArchitecture, Supported ABIs: ${supportedAbis.joinToString()}")
-        }
-        
-        return isEmulator
-    }
-    
-    /**
      * 检测 ro.product.model 系统属性
      * 某些模拟器会在这个属性中暴露身份
      */
